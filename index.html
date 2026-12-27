@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>משחק ברווזים</title>
+<style>
+  :root { color-scheme: light; }
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    font-family: "Segoe UI", "Heebo", "Arial Hebrew", Arial, sans-serif;
+    background: linear-gradient(#aee3f7 0%, #cdeffd 34%, #7fd4e8 34.2%, #3fa9c9 100%);
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+
+  #scene { position: fixed; inset: 0; overflow: hidden; }
+
+  /* ---------- sky ---------- */
+  .sun {
+    position: absolute; top: 4%; left: 6%;
+    width: 84px; height: 84px; border-radius: 50%;
+    background: radial-gradient(circle at 40% 40%, #fff3b0, #ffd93b 70%);
+    box-shadow: 0 0 60px 24px rgba(255, 217, 59, .45);
+  }
+  .cloud {
+    position: absolute; background: #fff; border-radius: 999px; opacity: .92;
+    animation: drift linear infinite;
+  }
+  .cloud::before, .cloud::after {
+    content: ""; position: absolute; background: #fff; border-radius: 50%;
+  }
+  .cloud.c1 { width: 130px; height: 38px; top: 7%;  animation-duration: 70s; }
+  .cloud.c1::before { width: 58px; height: 58px; top: -30px; right: 18px; }
+  .cloud.c1::after  { width: 42px; height: 42px; top: -20px; right: 66px; }
+  .cloud.c2 { width: 96px; height: 30px; top: 16%; animation-duration: 95s; animation-delay: -40s; opacity: .8; }
+  .cloud.c2::before { width: 44px; height: 44px; top: -22px; right: 14px; }
+  .cloud.c2::after  { width: 32px; height: 32px; top: -15px; right: 50px; }
+  .cloud.c3 { width: 160px; height: 44px; top: 3%;  animation-duration: 120s; animation-delay: -80s; opacity: .7; }
+  .cloud.c3::before { width: 70px; height: 70px; top: -36px; right: 24px; }
+  .cloud.c3::after  { width: 50px; height: 50px; top: -24px; right: 84px; }
+  @keyframes drift { from { transform: translateX(115vw); } to { transform: translateX(-40vw); } }
+
+  .hill {
+    position: absolute; bottom: 63%; border-radius: 50%;
+    background: #8fd694;
+  }
+  .hill.h1 { width: 55vw; height: 16vh; right: -12vw; background: #7ccb85; }
+  .hill.h2 { width: 48vw; height: 13vh; left: -10vw;  background: #9ade9f; }
+
+  /* ---------- water ---------- */
+  .wave {
+    position: absolute; left: -10%; width: 120%; height: 26px;
+    border-radius: 50%;
+    background: rgba(255,255,255,.16);
+    animation: sway 5s ease-in-out infinite alternate;
+    pointer-events: none;
+  }
+  @keyframes sway { from { transform: translateX(-14px); } to { transform: translateX(14px); } }
+
+  .lily {
+    position: absolute; pointer-events: none;
+    animation: bob 3.4s ease-in-out infinite;
+  }
+  @keyframes bob { 0%,100% { transform: translateY(0) rotate(-1.5deg); } 50% { transform: translateY(-5px) rotate(1.5deg); } }
+
+  .reeds { position: absolute; bottom: 0; pointer-events: none; }
+
+  /* ---------- HUD ---------- */
+  #hud {
+    position: fixed; top: 0; right: 0; left: 0;
+    display: flex; align-items: flex-start; justify-content: space-between;
+    padding: calc(env(safe-area-inset-top, 0px) + 14px) 16px 0;
+    z-index: 30; pointer-events: none;
+  }
+  #score {
+    display: flex; align-items: center; gap: 8px;
+    background: rgba(255,255,255,.88);
+    border: 3px solid #ffd93b;
+    border-radius: 999px;
+    padding: 6px 18px 6px 14px;
+    font-size: 30px; font-weight: 800; color: #b97d00;
+    box-shadow: 0 4px 14px rgba(0,60,90,.18);
+    min-height: 56px;
+  }
+  #score svg { width: 36px; height: 30px; }
+  #score.pop { animation: scorePop .35s ease; }
+  @keyframes scorePop { 40% { transform: scale(1.18); } }
+
+  #soundBtn {
+    pointer-events: auto;
+    width: 56px; height: 56px; border-radius: 50%;
+    border: 3px solid #ffd93b; background: rgba(255,255,255,.88);
+    font-size: 26px; cursor: pointer; color: #b97d00;
+    box-shadow: 0 4px 14px rgba(0,60,90,.18);
+    display: flex; align-items: center; justify-content: center;
+  }
+  #soundBtn:active { transform: scale(.93); }
+
+  #hint {
+    position: fixed; top: 15%; right: 0; left: 0; z-index: 25;
+    text-align: center; pointer-events: none;
+    font-size: clamp(26px, 6vw, 42px); font-weight: 800; color: #0b6e8c;
+    text-shadow: 0 2px 0 rgba(255,255,255,.85);
+    transition: opacity .8s ease;
+  }
+  #hint.gone { opacity: 0; }
+
+  #cheer {
+    position: fixed; top: 22%; right: 0; left: 0; z-index: 40;
+    text-align: center; pointer-events: none;
+    font-size: clamp(40px, 11vw, 76px); font-weight: 900; color: #ff8a00;
+    text-shadow: 0 3px 0 #fff, 0 6px 22px rgba(255,138,0,.45);
+    opacity: 0; transform: scale(.6);
+  }
+  #cheer.show { animation: cheerPop 1.9s ease forwards; }
+  @keyframes cheerPop {
+    0% { opacity: 0; transform: scale(.6) rotate(-4deg); }
+    18% { opacity: 1; transform: scale(1.12) rotate(2deg); }
+    30% { transform: scale(1) rotate(0); }
+    78% { opacity: 1; }
+    100% { opacity: 0; transform: scale(1) translateY(-26px); }
+  }
+
+  /* ---------- ducks ---------- */
+  .duck {
+    position: absolute; z-index: 10;
+    cursor: pointer;
+    will-change: transform;
+    filter: drop-shadow(0 6px 6px rgba(0,70,100,.25));
+  }
+  .duck .body { animation: duckBob 1.6s ease-in-out infinite; transform-origin: 50% 80%; }
+  @keyframes duckBob {
+    0%,100% { transform: translateY(0) rotate(-2deg); }
+    50% { transform: translateY(-4px) rotate(2deg); }
+  }
+  .duck .ripple {
+    position: absolute; left: 8%; right: 8%; bottom: -4px; height: 14px;
+    border: 3px solid rgba(255,255,255,.55); border-radius: 50%;
+    animation: ripple 1.8s ease-out infinite;
+    pointer-events: none;
+  }
+  @keyframes ripple {
+    0% { transform: scale(.55); opacity: .8; }
+    100% { transform: scale(1.25); opacity: 0; }
+  }
+  .duck.jump .body { animation: duckJump .55s ease; }
+  @keyframes duckJump {
+    0% { transform: translateY(0) scale(1,1); }
+    30% { transform: translateY(-46px) scale(.94,1.08) rotate(-6deg); }
+    55% { transform: translateY(0) scale(1.12,.82); }
+    75% { transform: translateY(-12px) scale(.98,1.03); }
+    100% { transform: translateY(0) scale(1,1); }
+  }
+  .duck .quack {
+    position: absolute; top: -34px; right: 50%;
+    transform: translateX(50%) scale(0);
+    background: #fff; color: #0b6e8c; font-weight: 800; font-size: 20px;
+    padding: 3px 14px; border-radius: 999px; white-space: nowrap;
+    box-shadow: 0 3px 10px rgba(0,60,90,.2);
+    pointer-events: none;
+  }
+  .duck.jump .quack { animation: quackPop .9s ease forwards; }
+  @keyframes quackPop {
+    0% { transform: translateX(50%) scale(0); opacity: 0; }
+    25% { transform: translateX(50%) scale(1.15); opacity: 1; }
+    40% { transform: translateX(50%) scale(1); }
+    80% { opacity: 1; }
+    100% { transform: translateX(50%) scale(1) translateY(-10px); opacity: 0; }
+  }
+
+  .particle {
+    position: absolute; z-index: 20; pointer-events: none;
+    will-change: transform, opacity;
+  }
+  .plus {
+    position: absolute; z-index: 21; pointer-events: none;
+    font-weight: 900; color: #ff8a00;
+    text-shadow: 0 2px 0 #fff;
+    animation: floatUp 1s ease-out forwards;
+  }
+  @keyframes floatUp {
+    0% { transform: translateY(0) scale(.7); opacity: 0; }
+    20% { opacity: 1; transform: translateY(-14px) scale(1.15); }
+    100% { transform: translateY(-74px) scale(1); opacity: 0; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cloud, .wave, .lily, .duck .body, .duck .ripple { animation: none; }
+  }
+</style>
+</head>
+<body>
+<div id="scene">
+  <div class="sun"></div>
+  <div class="cloud c1"></div>
+  <div class="cloud c2"></div>
+  <div class="cloud c3"></div>
+  <div class="hill h1"></div>
+  <div class="hill h2"></div>
+  <div id="water"></div>
+  <div id="ducks"></div>
+  <div id="fx"></div>
+</div>
+
+<div id="hud">
+  <div id="score" aria-label="ניקוד">
+    <svg viewBox="0 0 120 100" aria-hidden="true">
+      <ellipse cx="58" cy="68" rx="42" ry="26" fill="#ffd93b"/>
+      <circle cx="90" cy="38" r="22" fill="#ffd93b"/>
+      <ellipse cx="112" cy="44" rx="13" ry="8" fill="#ff8a00"/>
+      <circle cx="96" cy="33" r="4" fill="#333"/>
+    </svg>
+    <span id="scoreNum">0</span>
+  </div>
+  <button id="soundBtn" aria-label="צליל">🔊</button>
+</div>
+
+<div id="hint">געו בברווזים! 🦆</div>
+<div id="cheer"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  var scene = document.getElementById("scene");
+  var waterEl = document.getElementById("water");
+  var ducksEl = document.getElementById("ducks");
+  var fxEl = document.getElementById("fx");
+  var scoreEl = document.getElementById("score");
+  var scoreNum = document.getElementById("scoreNum");
+  var hintEl = document.getElementById("hint");
+  var cheerEl = document.getElementById("cheer");
+  var soundBtn = document.getElementById("soundBtn");
+
+  var W = window.innerWidth, H = window.innerHeight;
+  window.addEventListener("resize", function () {
+    W = window.innerWidth; H = window.innerHeight;
+    layoutWater();
+  });
+
+  /* ---------------- scenery ---------------- */
+  function layoutWater() {
+    waterEl.innerHTML = "";
+    var rows = [0.42, 0.55, 0.70, 0.86];
+    rows.forEach(function (f, i) {
+      var w = document.createElement("div");
+      w.className = "wave";
+      w.style.top = (H * f) + "px";
+      w.style.animationDelay = (i * -1.3) + "s";
+      waterEl.appendChild(w);
+    });
+    // lily pads
+    var lilies = [
+      { x: 0.10, y: 0.60, s: 74 }, { x: 0.82, y: 0.52, s: 58 },
+      { x: 0.68, y: 0.88, s: 92 }, { x: 0.22, y: 0.90, s: 64 }
+    ];
+    lilies.forEach(function (L, i) {
+      var d = document.createElement("div");
+      d.className = "lily";
+      d.style.left = (W * L.x) + "px";
+      d.style.top = (H * L.y) + "px";
+      d.style.animationDelay = (i * -0.9) + "s";
+      d.innerHTML =
+        '<svg width="' + L.s + '" height="' + (L.s * 0.55) + '" viewBox="0 0 100 55">' +
+        '<path d="M50 27 L96 14 A48 26 0 1 0 96 40 Z" fill="#3da35d"/>' +
+        '<path d="M50 27 L88 20 A40 21 0 1 0 88 34 Z" fill="#4cb96e"/>' +
+        (i % 2 === 0
+          ? '<g><circle cx="38" cy="20" r="7" fill="#ff9ecb"/><circle cx="30" cy="25" r="6" fill="#ffb7d9"/>' +
+            '<circle cx="46" cy="25" r="6" fill="#ffb7d9"/><circle cx="38" cy="24" r="4" fill="#ffd93b"/></g>'
+          : "") +
+        "</svg>";
+      waterEl.appendChild(d);
+    });
+    // reeds in the corners
+    [0, 1].forEach(function (side) {
+      var r = document.createElement("div");
+      r.className = "reeds";
+      r.style[side === 0 ? "left" : "right"] = "-6px";
+      var blades = "";
+      for (var i = 0; i < 7; i++) {
+        var x = 8 + i * 13, hgt = 90 + ((i * 37) % 70), lean = (i - 3) * 7;
+        blades += '<path d="M' + x + ' 190 Q ' + (x + lean) + ' ' + (190 - hgt * 0.6) + " " +
+                  (x + lean * 1.8) + " " + (190 - hgt) + '" stroke="' +
+                  (i % 2 ? "#2e8b57" : "#3da35d") + '" stroke-width="7" fill="none" stroke-linecap="round"/>';
+        if (i % 3 === 1) {
+          blades += '<rect x="' + (x + lean * 1.8 - 5) + '" y="' + (190 - hgt - 6) +
+                    '" width="10" height="34" rx="5" fill="#8a5a2b"/>';
+        }
+      }
+      r.innerHTML = '<svg width="110" height="190" viewBox="0 0 110 190">' + blades + "</svg>";
+      waterEl.appendChild(r);
+    });
+  }
+  layoutWater();
+
+  /* ---------------- sound ---------------- */
+  var audioCtx = null, soundOn = true;
+  function ensureAudio() {
+    if (!audioCtx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+  }
+  function quack(golden) {
+    if (!soundOn) return;
+    ensureAudio();
+    if (!audioCtx) return;
+    var t = audioCtx.currentTime;
+    var base = golden ? 520 : 380 + Math.random() * 160;
+    [0, 0.16].forEach(function (off, i) {
+      if (i === 1 && Math.random() < 0.35) return; // sometimes a double quack
+      var osc = audioCtx.createOscillator();
+      var gain = audioCtx.createGain();
+      var filter = audioCtx.createBiquadFilter();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(base * 1.5, t + off);
+      osc.frequency.exponentialRampToValueAtTime(base * 0.75, t + off + 0.13);
+      filter.type = "bandpass";
+      filter.frequency.value = base * 2.2;
+      filter.Q.value = 2.5;
+      gain.gain.setValueAtTime(0.0001, t + off);
+      gain.gain.exponentialRampToValueAtTime(0.5, t + off + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + off + 0.15);
+      osc.connect(filter).connect(gain).connect(audioCtx.destination);
+      osc.start(t + off);
+      osc.stop(t + off + 0.18);
+    });
+    if (golden) { // little sparkle arpeggio
+      [880, 1108, 1318, 1760].forEach(function (f, i) {
+        var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = "sine"; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t + 0.05 + i * 0.09);
+        g.gain.exponentialRampToValueAtTime(0.22, t + 0.07 + i * 0.09);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35 + i * 0.09);
+        o.connect(g).connect(audioCtx.destination);
+        o.start(t + 0.05 + i * 0.09); o.stop(t + 0.4 + i * 0.09);
+      });
+    }
+  }
+  soundBtn.addEventListener("click", function () {
+    soundOn = !soundOn;
+    soundBtn.textContent = soundOn ? "🔊" : "🔇";
+    if (soundOn) quack(false);
+  });
+
+  /* ---------------- ducks ---------------- */
+  var DUCK_COLORS = [
+    { body: "#ffd93b", wing: "#f5c400", cheek: "#ffb84d" },
+    { body: "#ffe066", wing: "#ffd93b", cheek: "#ffb84d" },
+    { body: "#ffffff", wing: "#e8eef2", cheek: "#ffc2d1" },
+    { body: "#ffd6a5", wing: "#ffb877", cheek: "#ff9e7d" },
+    { body: "#c8f2dc", wing: "#93ddb4", cheek: "#ffb7d9" }
+  ];
+  var GOLD = { body: "#ffcf3f", wing: "#f0a500", cheek: "#ff9e00" };
+  var QUACKS = ["גע־גע!", "גע גע גע!", "געעע!", "גע־גע־גע!"];
+
+  function duckSVG(c, golden) {
+    return '<svg viewBox="0 0 140 110" width="100%" height="100%" aria-hidden="true">' +
+      // tail
+      '<path d="M18 62 Q2 50 6 36 Q20 42 30 52 Z" fill="' + c.wing + '"/>' +
+      // body
+      '<ellipse cx="66" cy="74" rx="48" ry="30" fill="' + c.body + '"/>' +
+      // wing
+      '<ellipse cx="58" cy="76" rx="27" ry="16" fill="' + c.wing + '" transform="rotate(-12 58 76)"/>' +
+      // head
+      '<circle cx="104" cy="42" r="27" fill="' + c.body + '"/>' +
+      // tuft
+      '<path d="M96 18 Q94 6 104 4 Q104 14 108 17 Q112 7 119 10 Q114 18 112 22 Z" fill="' + c.wing + '"/>' +
+      // cheek
+      '<circle cx="112" cy="52" r="7" fill="' + c.cheek + '" opacity="0.75"/>' +
+      // beak
+      '<ellipse cx="130" cy="50" rx="14" ry="8" fill="#ff8a00"/>' +
+      '<path d="M118 50 Q130 56 143 50" stroke="#e67300" stroke-width="2.5" fill="none" stroke-linecap="round"/>' +
+      // eye (happy arc + dot)
+      '<circle cx="110" cy="38" r="4.5" fill="#333"/>' +
+      '<circle cx="111.8" cy="36.2" r="1.6" fill="#fff"/>' +
+      (golden
+        ? '<path d="M88 22 L94 8 L102 19 L110 6 L116 19 L124 10 L122 26 Z" fill="#ffb300" stroke="#e67300" stroke-width="2" stroke-linejoin="round"/>' +
+          '<circle cx="110" cy="6" r="3.4" fill="#ff5252"/><circle cx="94" cy="8" r="3" fill="#40c4ff"/><circle cx="124" cy="10" r="3" fill="#69f0ae"/>'
+        : "") +
+      "</svg>";
+  }
+
+  var ducks = [];
+  var LANES = [0.40, 0.52, 0.64, 0.76, 0.87]; // fraction of height
+
+  function spawnDuck(golden) {
+    var lane = Math.floor(Math.random() * LANES.length);
+    var depth = lane / (LANES.length - 1);           // 0 far, 1 near
+    var size = (golden ? 108 : 78) + depth * 66;      // px wide
+    var dir = Math.random() < 0.5 ? 1 : -1;
+    var el = document.createElement("div");
+    el.className = "duck";
+    el.setAttribute("aria-hidden", "true");
+    el.style.width = size + "px";
+    el.style.height = (size * 0.79) + "px";
+    el.style.zIndex = 10 + lane;
+    var colors = golden ? GOLD : DUCK_COLORS[Math.floor(Math.random() * DUCK_COLORS.length)];
+    el.innerHTML = '<div class="ripple"></div><div class="body">' + duckSVG(colors, golden) + "</div>" +
+                   '<div class="quack"></div>';
+    ducksEl.appendChild(el);
+
+    var duck = {
+      el: el, golden: !!golden, size: size, dir: dir,
+      x: dir === 1 ? -size - 20 : W + 20,
+      y: H * LANES[lane],
+      speed: (golden ? 105 : 42) + depth * 46 + Math.random() * 26,
+      phase: Math.random() * Math.PI * 2,
+      happyUntil: 0
+    };
+    el.addEventListener("pointerdown", function (e) {
+      e.preventDefault();
+      tapDuck(duck, e);
+    });
+    ducks.push(duck);
+    return duck;
+  }
+
+  /* ---------------- score & celebration ---------------- */
+  var score = 0, nextCheer = 10, tapped = 0;
+  var CHEERS = ["כל הכבוד!", "מדהים!", "איזה יופי!", "אלופה!", "וואו!"];
+
+  function addScore(n) {
+    score += n;
+    scoreNum.textContent = score;
+    scoreEl.classList.remove("pop");
+    void scoreEl.offsetWidth;
+    scoreEl.classList.add("pop");
+    if (score >= nextCheer) {
+      nextCheer += 10;
+      celebrate();
+    }
+  }
+  function celebrate() {
+    cheerEl.textContent = CHEERS[Math.floor(Math.random() * CHEERS.length)];
+    cheerEl.classList.remove("show");
+    void cheerEl.offsetWidth;
+    cheerEl.classList.add("show");
+    for (var i = 0; i < 42; i++) {
+      spawnParticle(W * (0.15 + Math.random() * 0.7), H * 0.18,
+        ["#ffd93b", "#ff8a00", "#ff6b9d", "#4cc9f0", "#80ed99"][i % 5],
+        i % 3 === 0 ? "★" : "●", 16 + Math.random() * 18, true);
+    }
+  }
+
+  /* ---------------- particles ---------------- */
+  var particles = [];
+  function spawnParticle(x, y, color, ch, size, confetti) {
+    var el = document.createElement("div");
+    el.className = "particle";
+    el.textContent = ch;
+    el.style.left = x + "px";
+    el.style.top = y + "px";
+    el.style.color = color;
+    el.style.fontSize = size + "px";
+    fxEl.appendChild(el);
+    particles.push({
+      el: el, x: x, y: y,
+      vx: (Math.random() - 0.5) * (confetti ? 260 : 190),
+      vy: confetti ? 40 + Math.random() * 90 : -(120 + Math.random() * 170),
+      rot: Math.random() * 360, vr: (Math.random() - 0.5) * 540,
+      life: 0, ttl: confetti ? 2.1 : 0.95, confetti: !!confetti
+    });
+  }
+  function splash(x, y, golden) {
+    var drops = golden ? 16 : 10;
+    for (var i = 0; i < drops; i++) {
+      spawnParticle(x, y, i % 3 ? "#bdefff" : "#ffffff", "●", 7 + Math.random() * 9, false);
+    }
+    var stars = golden ? 10 : 5;
+    for (var j = 0; j < stars; j++) {
+      spawnParticle(x, y - 26, golden ? "#ffb300" : "#ffd93b", "★", 15 + Math.random() * 15, false);
+    }
+    if (golden) {
+      for (var k = 0; k < 5; k++) {
+        spawnParticle(x, y - 34, "#ff6b9d", "♥", 16 + Math.random() * 12, false);
+      }
+    }
+  }
+
+  /* ---------------- tapping ---------------- */
+  function tapDuck(duck, e) {
+    ensureAudio();
+    var now = performance.now();
+    if (now < duck.happyUntil) return;
+    duck.happyUntil = now + 600;
+    tapped++;
+    if (tapped >= 3) hintEl.classList.add("gone");
+
+    duck.el.classList.remove("jump");
+    void duck.el.offsetWidth;
+    duck.el.querySelector(".quack").textContent =
+      duck.golden ? "גע־גע זהב!" : QUACKS[Math.floor(Math.random() * QUACKS.length)];
+    duck.el.classList.add("jump");
+    quack(duck.golden);
+
+    var cx = duck.x + duck.size / 2;
+    var cy = duck.y + duck.size * 0.55;
+    splash(cx, cy, duck.golden);
+
+    var pts = duck.golden ? 5 : 1;
+    var plus = document.createElement("div");
+    plus.className = "plus";
+    plus.textContent = "+" + pts;
+    plus.style.left = (cx - 16) + "px";
+    plus.style.top = (duck.y - 56) + "px";
+    plus.style.fontSize = (duck.golden ? 44 : 32) + "px";
+    fxEl.appendChild(plus);
+    setTimeout(function () { plus.remove(); }, 1050);
+
+    addScore(pts);
+
+    // a happy duck speeds up a little and may turn around
+    duck.speed = Math.min(duck.speed * 1.12, 190);
+    if (Math.random() < 0.3) duck.dir *= -1;
+  }
+
+  // tapping the water makes a splash too
+  scene.addEventListener("pointerdown", function (e) {
+    if (e.target.closest(".duck") || e.target.closest("#soundBtn")) return;
+    ensureAudio();
+    splash(e.clientX, e.clientY, false);
+  });
+
+  /* ---------------- main loop ---------------- */
+  var last = performance.now();
+  var goldenTimer = 9 + Math.random() * 8;
+
+  function frame(now) {
+    var dt = Math.min((now - last) / 1000, 0.05);
+    last = now;
+
+    // keep the pond populated
+    var regular = ducks.filter(function (d) { return !d.golden; }).length;
+    if (regular < 6 && Math.random() < dt * 1.6) spawnDuck(false);
+    goldenTimer -= dt;
+    if (goldenTimer <= 0) {
+      spawnDuck(true);
+      goldenTimer = 16 + Math.random() * 14;
+    }
+
+    for (var i = ducks.length - 1; i >= 0; i--) {
+      var d = ducks[i];
+      d.x += d.dir * d.speed * dt;
+      if (d.x > W + d.size + 30 || d.x < -d.size - 60) {
+        d.el.remove();
+        ducks.splice(i, 1);
+        continue;
+      }
+      var bobY = Math.sin(now / 620 + d.phase) * 4;
+      var flip = d.dir === 1 ? 1 : -1;
+      d.el.style.transform =
+        "translate(" + d.x + "px," + (d.y + bobY) + "px) scaleX(" + flip + ")";
+      d.el.style.left = "0";
+      d.el.style.top = "0";
+    }
+
+    for (var j = particles.length - 1; j >= 0; j--) {
+      var p = particles[j];
+      p.life += dt;
+      if (p.life >= p.ttl) { p.el.remove(); particles.splice(j, 1); continue; }
+      p.vy += (p.confetti ? 190 : 620) * dt;
+      if (p.confetti) p.vx *= (1 - 0.7 * dt);
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.rot += p.vr * dt;
+      var fade = 1 - Math.max(0, (p.life / p.ttl - 0.55) / 0.45);
+      p.el.style.transform = "translate(" + (p.x - parseFloat(p.el.style.left)) + "px," +
+        (p.y - parseFloat(p.el.style.top)) + "px) rotate(" + p.rot + "deg)";
+      p.el.style.opacity = fade;
+    }
+
+    requestAnimationFrame(frame);
+  }
+
+  // first ducks, spread out so the pond is alive immediately
+  for (var i = 0; i < 5; i++) {
+    var d0 = spawnDuck(false);
+    d0.x = (W / 6) * (i + 0.6) + Math.random() * 40;
+    if (i % 2) d0.dir = -1;
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
